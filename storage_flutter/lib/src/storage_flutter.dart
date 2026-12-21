@@ -85,20 +85,67 @@ class FileFlutter with FileMixin implements File {
     Uint8List bytes, {
     StorageUploadFileOptions? options,
   }) async {
-    var contentType =
-        options?.contentType ??
-        firebaseStorageContentTypeFromFilename(url.basename(path));
     _ref ??= await _initRef();
-    await _ref!.putData(
-      bytes,
-      native.SettableMetadata(
-        contentType: contentType,
-        cacheControl: options?.cacheControl,
-        contentDisposition: options?.contentDisposition,
-        customMetadata: options?.metadata,
-      ),
-    );
+    await _ref!.putData(bytes, _settableMetadata(options));
   }
+
+  @override
+  StorageUploadTask startUpload(
+    Uint8List bytes, {
+    StorageUploadFileOptions? options,
+  }) {
+    native.UploadTask? nativeTask;
+    late StorageUploadTaskController task;
+    task = StorageUploadTaskController(
+      name: name,
+      totalBytes: bytes.length,
+      onCancel: () async {
+        await nativeTask?.cancel();
+      },
+    );
+    () async {
+      try {
+        var ref = _ref ??= await _initRef();
+        if (task.isEnded) {
+          return;
+        }
+        var running = nativeTask = ref.putData(
+          bytes,
+          _settableMetadata(options),
+        );
+        var subscription = running.snapshotEvents.listen(
+          (snapshot) => task.setSentBytes(snapshot.bytesTransferred),
+          // The error is the one of the task.
+          onError: (Object _) {},
+        );
+        try {
+          await running;
+        } finally {
+          await subscription.cancel();
+        }
+        task.complete();
+      } on native.FirebaseException catch (e, st) {
+        task.completeError(
+          e.code == 'canceled' ? StorageUploadCancelledException(name) : e,
+          st,
+        );
+      } catch (e, st) {
+        task.completeError(e, st);
+      }
+    }();
+    return task;
+  }
+
+  native.SettableMetadata _settableMetadata(
+    StorageUploadFileOptions? options,
+  ) => native.SettableMetadata(
+    contentType:
+        options?.contentType ??
+        firebaseStorageContentTypeFromFilename(url.basename(path)),
+    cacheControl: options?.cacheControl,
+    contentDisposition: options?.contentDisposition,
+    customMetadata: options?.metadata,
+  );
 
   // To deprecated
   @override
