@@ -48,6 +48,33 @@ class _FakeNativeSnapshot
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// The empty answer of the plugin, from its cache or not.
+class _FakeNativeQuerySnapshot
+    implements native.QuerySnapshot<Map<String, Object?>> {
+  final bool isFromCache;
+
+  _FakeNativeQuerySnapshot({required this.isFromCache});
+
+  @override
+  List<native.QueryDocumentSnapshot<Map<String, Object?>>> get docs => [];
+
+  @override
+  native.SnapshotMetadata get metadata => _FakeNativeMetadata(isFromCache);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeNativeMetadata implements native.SnapshotMetadata {
+  @override
+  final bool isFromCache;
+
+  _FakeNativeMetadata(this.isFromCache);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 /// A query whose get fails like the plugin does.
 class _FailingQuery implements native.Query<Map<String, Object?>> {
   @override
@@ -92,6 +119,17 @@ void main() {
       var named = fake.calls.single.namedArguments;
       expect(named[#isEqualTo], 1);
       expect(named[#arrayContainsAny], [2]);
+    });
+
+    test('an empty query snapshot tells when it is from the cache', () {
+      for (var isFromCache in [true, false]) {
+        QuerySnapshot snapshot = QuerySnapshotFlutter(
+          _FakeFirestore(),
+          _FakeNativeQuerySnapshot(isFromCache: isFromCache),
+        );
+        expect(snapshot.docs, isEmpty);
+        expect(snapshot.isFromCache, isFromCache);
+      }
     });
 
     test('cursors with a snapshot', () {

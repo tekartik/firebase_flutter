@@ -785,11 +785,14 @@ class DocumentReferenceFlutter
   String toString() => 'DocRef($path)';
 }
 
-class QuerySnapshotFlutter implements QuerySnapshot {
+class QuerySnapshotFlutter implements QuerySnapshotWithCacheInfo {
   final Firestore firestore;
   final native.QuerySnapshot<Map<String, Object?>> nativeInstance;
 
   QuerySnapshotFlutter(this.firestore, this.nativeInstance);
+
+  @override
+  bool get isFromCache => nativeInstance.metadata.isFromCache;
 
   @override
   List<DocumentSnapshot> get docs => nativeInstance.docs
